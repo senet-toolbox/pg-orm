@@ -16,4 +16,5 @@ test {
     _ = @import("schema.zig");
     _ = @import("sql.zig");
     _ = @import("update.zig");
+    _ = @import("tls_test.zig");
 }

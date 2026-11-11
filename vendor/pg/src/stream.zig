@@ -3,6 +3,7 @@ const builtin = @import("builtin");
 const lib = @import("lib.zig");
 
 const openssl = lib.openssl;
+const std_tls = lib.std_tls;
 
 const posix = std.posix;
 
@@ -12,7 +13,7 @@ const Io = std.Io;
 
 const DEFAULT_HOST = "127.0.0.1";
 
-pub const Stream = if (lib.has_openssl) TLSStream else PlainStream;
+pub const Stream = if (lib.has_openssl) TLSStream else StdTLSStream;
 
 const TLSStream = struct {
     valid: bool,
@@ -130,6 +131,70 @@ const TLSStream = struct {
             return read_len;
         }
 
+        return readStream(self.stream, self.io, buf);
+    }
+};
+
+/// TLS over Zig's own client, when built without OpenSSL; plain without a
+/// context.
+const StdTLSStream = struct {
+    io: Io,
+    stream: Io.net.Stream,
+    session: ?*std_tls.Session,
+
+    pub fn connect(io: Io, allocator: Allocator, opts: Conn.Opts, ctx_: ?*std_tls.Context) !StdTLSStream {
+        const ctx = ctx_ orelse {
+            const plain = try PlainStream.connect(io, allocator, opts, null);
+            return .{ .io = io, .stream = plain.stream, .session = null };
+        };
+        const host = opts.host orelse DEFAULT_HOST;
+        if (ctx.verify) return upgrade(io, allocator, opts, ctx, host);
+        // libpq sends the server name under `require` too, and hosted
+        // Postgres can route on it. Zig's client sends it only to verify
+        // it, so a certificate for another name is tried again without.
+        if (isHostName(host)) {
+            if (upgrade(io, allocator, opts, ctx, host)) |s| return s else |err| switch (err) {
+                error.CertificateHostMismatch => {},
+                else => return err,
+            }
+        }
+        return upgrade(io, allocator, opts, ctx, null);
+    }
+
+    /// A new connection, switched to TLS: Postgres starts plain, and
+    /// answers 'S' to an SSLRequest when it can.
+    fn upgrade(io: Io, allocator: Allocator, opts: Conn.Opts, ctx: *std_tls.Context, name: ?[]const u8) !StdTLSStream {
+        const plain = try PlainStream.connect(io, allocator, opts, null);
+        errdefer plain.close();
+        try writeStream(plain.stream, io, &.{ 0, 0, 0, 8, 4, 210, 22, 47 });
+        // One byte, and no more: anything sent before the handshake would
+        // be read as if it came over TLS.
+        var buf = [1]u8{0};
+        while (try readStream(plain.stream, io, &buf) == 0) {}
+        if (buf[0] != 'S') return error.SSLNotSupportedByServer;
+        return .{
+            .io = io,
+            .stream = plain.stream,
+            .session = try std_tls.Session.start(io, allocator, plain.stream, ctx, name),
+        };
+    }
+
+    pub fn close(self: *const StdTLSStream) void {
+        if (self.session) |session| session.end();
+        self.stream.close(self.io);
+    }
+
+    pub fn shutdown(self: *const StdTLSStream, how: Io.net.ShutdownHow) !void {
+        return self.stream.shutdown(self.io, how);
+    }
+
+    pub fn writeAll(self: *const StdTLSStream, data: []const u8) !void {
+        if (self.session) |session| return session.writeAll(data);
+        return writeStream(self.stream, self.io, data);
+    }
+
+    pub fn read(self: *const StdTLSStream, buf: []u8) !usize {
+        if (self.session) |session| return session.read(buf);
         return readStream(self.stream, self.io, buf);
     }
 };

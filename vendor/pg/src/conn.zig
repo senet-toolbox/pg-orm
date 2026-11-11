@@ -144,10 +144,7 @@ pub const Conn = struct {
         switch (opts.tls) {
             .off => {},
             else => |tls_config| {
-                if (comptime lib.has_openssl == false) {
-                    return error.OpenSSLNotConfigured;
-                }
-                ssl_ctx = try lib.initializeSSLContext(tls_config);
+                ssl_ctx = try lib.initializeSSLContext(io, allocator, tls_config);
             },
         }
         errdefer lib.freeSSLContext(ssl_ctx);

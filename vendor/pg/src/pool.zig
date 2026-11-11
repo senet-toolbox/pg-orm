@@ -84,23 +84,21 @@ pub const Pool = struct {
         }
 
         var ssl_ctx: ?*SSLCtx = null;
-        if (comptime lib.has_openssl) {
-            switch (opts.connect.tls) {
-                .off => {},
-                else => |tls_config| {
-                    if (opts_copy.connect.host) |h| {
-                        opts_copy.connect._hostz = try aa.dupeZ(u8, h);
-                    }
-                    // the cert path is re-read on every (re)connect, so own it too
-                    switch (tls_config) {
-                        .verify_full => |path| if (path) |p| {
-                            opts_copy.connect.tls = .{ .verify_full = try aa.dupe(u8, p) };
-                        },
-                        else => {},
-                    }
-                    ssl_ctx = try lib.initializeSSLContext(tls_config);
-                },
-            }
+        switch (opts.connect.tls) {
+            .off => {},
+            else => |tls_config| {
+                if (opts_copy.connect.host) |h| {
+                    opts_copy.connect._hostz = try aa.dupeZ(u8, h);
+                }
+                // the cert path is re-read on every (re)connect, so own it too
+                switch (tls_config) {
+                    .verify_full => |path| if (path) |p| {
+                        opts_copy.connect.tls = .{ .verify_full = try aa.dupe(u8, p) };
+                    },
+                    else => {},
+                }
+                ssl_ctx = try lib.initializeSSLContext(io, allocator, tls_config);
+            },
         }
         errdefer lib.freeSSLContext(ssl_ctx);
         const connect_on_init_count = opts.connect_on_init_count orelse size;
