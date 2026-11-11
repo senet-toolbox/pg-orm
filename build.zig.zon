@@ -4,15 +4,15 @@
     .fingerprint = 0x6f1d9247b39d980d,
     .minimum_zig_version = "0.16.0",
     .dependencies = .{
-        .pg = .{
-            .url = "git+https://github.com/karlseguin/pg.zig#2e08f9817aacff1ad93531ec182ee9cc69f5bda5",
-            .hash = "pg-0.0.0-Wp_7gTEVBwB8CsFe-rh8enfPHKrfA3oapKLIRoPbKUDx",
-        },
+        // karlseguin/pg.zig at 2e08f98, carried here with TLS over Zig's
+        // own client; vendor/pg/PATCHES.md says what changed.
+        .pg = .{ .path = "vendor/pg" },
     },
     .paths = .{
         "build.zig",
         "build.zig.zon",
         "src",
         "examples",
+        "vendor",
     },
 }
