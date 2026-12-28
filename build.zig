@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(example);
 
     const run_example = b.addRunArtifact(example);
-    if (b.args) |args| run_example.addArgs(args);
+    run_example.addPassthruArgs();
     const example_step = b.step("example", "Run the ORM example");
     example_step.dependOn(&run_example.step);
 }

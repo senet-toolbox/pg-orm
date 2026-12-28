@@ -69,8 +69,8 @@ pub const WhereClause = struct {
         const start_idx = self.raw_values_storage.items.len;
 
         // Store the values
-        inline for (std.meta.fields(@TypeOf(values))) |field| {
-            try self.raw_values_storage.append(Value.from(@field(values, field.name)));
+        inline for (@typeInfo(@TypeOf(values)).@"struct".field_names) |name| {
+            try self.raw_values_storage.append(Value.from(@field(values, name)));
         }
 
         const end_idx = self.raw_values_storage.items.len;

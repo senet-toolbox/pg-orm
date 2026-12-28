@@ -2,7 +2,7 @@
     .name = .pg_orm,
     .version = "0.0.0",
     .fingerprint = 0x6f1d9247b39d980d,
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{
         // karlseguin/pg.zig at 2e08f98, carried here with TLS over Zig's
         // own client; vendor/pg/PATCHES.md says what changed.

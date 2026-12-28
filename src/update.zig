@@ -45,12 +45,11 @@ pub fn UpdateBuilder(comptime T: type) type {
         /// Set columns to update
         pub fn set(self: *Self, data: anytype) *Self {
             const DataType = @TypeOf(data);
-            const data_fields = std.meta.fields(DataType);
 
-            inline for (data_fields) |field| {
-                const field_enum = @field(std.meta.FieldEnum(T), field.name);
+            inline for (@typeInfo(DataType).@"struct".field_names) |name| {
+                const field_enum = @field(std.meta.FieldEnum(T), name);
                 const col_name = comptime Meta.columnName(field_enum);
-                const value = sql.Value.from(@field(data, field.name));
+                const value = sql.Value.from(@field(data, name));
 
                 self.set_clauses.append(.{
                     .column = col_name,

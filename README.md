@@ -8,7 +8,7 @@ server and has no business carrying a database layer.
 
 ## Requirements
 
-Zig 0.16.0.
+Zig 0.17.0.
 
 ## Usage
 

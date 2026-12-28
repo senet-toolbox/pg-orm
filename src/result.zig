@@ -76,21 +76,22 @@ pub fn mapRow(comptime T: type, row: pg.Row, alloc: std.mem.Allocator, field_nam
     var result: T = undefined;
 
     // 1. Iterate over the fields of the struct at compile-time
-    inline for (std.meta.fields(T)) |field| {
+    const info = @typeInfo(T).@"struct";
+    inline for (info.field_names, info.field_types) |field_name, FieldType| {
 
         // 2. Find the index of the column that fills this field at runtime
         var found_index: ?usize = null;
         for (field_names, 0..) |name, i| {
-            if (std.mem.eql(u8, name, field.name)) {
+            if (std.mem.eql(u8, name, field_name)) {
                 found_index = i;
                 break;
             }
         }
 
         if (found_index) |idx| {
-            // 3. field.type is known at comptime, so getColumnValue works!
-            const value = try getColumnValue(field.type, row, idx, alloc);
-            @field(result, field.name) = value;
+            // 3. FieldType is known at comptime, so getColumnValue works!
+            const value = try getColumnValue(FieldType, row, idx, alloc);
+            @field(result, field_name) = value;
         } else {
             // Handle the case where a struct field isn't in the SQL result
             // return error.ColumnNotFound;
@@ -103,13 +104,12 @@ pub fn mapRow(comptime T: type, row: pg.Row, alloc: std.mem.Allocator, field_nam
 /// Maps specific columns to a struct T
 pub fn mapRowColumns(comptime T: type, row: anytype, comptime column_indices: anytype, alloc: std.mem.Allocator) !T {
     var result: T = undefined;
-    const fields = std.meta.fields(T);
+    const info = @typeInfo(T).@"struct";
 
-    inline for (fields, 0..) |field, i| {
+    inline for (info.field_names, info.field_types, 0..) |field_name, FieldType, i| {
         const col_idx = column_indices[i];
-        const FieldType = field.type;
         const value = try getColumnValue(FieldType, row, col_idx, alloc);
-        @field(result, field.name) = value;
+        @field(result, field_name) = value;
     }
 
     return result;

@@ -59,13 +59,13 @@ pub fn InsertBuilder(comptime T: type) type {
         /// Add values to insert
         pub fn values(self: *Self, data: anytype) *Self {
             const DataType = @TypeOf(data);
-            const data_fields = std.meta.fields(DataType);
+            const names = @typeInfo(DataType).@"struct".field_names;
 
             // Build column-name list at comptime — same shape every call.
             const columns_str = comptime blk: {
                 var s: []const u8 = "";
-                for (data_fields, 0..) |field, i| {
-                    const field_enum = @field(std.meta.FieldEnum(T), field.name);
+                for (names, 0..) |name, i| {
+                    const field_enum = @field(std.meta.FieldEnum(T), name);
                     if (i > 0) s = s ++ ", ";
                     s = s ++ Meta.columnName(field_enum);
                 }
@@ -73,10 +73,10 @@ pub fn InsertBuilder(comptime T: type) type {
             };
 
             // Collect values at runtime
-            var vals = self.allocator.alloc(sql.Value, data_fields.len) catch return self;
+            var vals = self.allocator.alloc(sql.Value, names.len) catch return self;
 
-            inline for (data_fields, 0..) |field, i| {
-                vals[i] = sql.Value.from(@field(data, field.name));
+            inline for (names, 0..) |name, i| {
+                vals[i] = sql.Value.from(@field(data, name));
             }
 
             self.values_list.append(.{

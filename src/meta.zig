@@ -4,8 +4,8 @@ const std = @import("std");
 pub fn ModelMeta(comptime T: type) type {
     return struct {
         pub const Model = T;
-        pub const fields = std.meta.fields(T);
-        pub const field_count = fields.len;
+        pub const field_names = @typeInfo(T).@"struct".field_names;
+        pub const field_count = field_names.len;
 
         /// Get table name from model's orm_config config or derive from type name
         pub fn tableName() []const u8 {
@@ -40,8 +40,8 @@ pub fn ModelMeta(comptime T: type) type {
                 }
             }
             // Fallback: look for 'id' field
-            inline for (fields) |field| {
-                if (std.mem.eql(u8, field.name, "id")) {
+            inline for (field_names) |field_name| {
+                if (std.mem.eql(u8, field_name, "id")) {
                     return "id";
                 }
             }
@@ -79,8 +79,8 @@ pub fn ModelMeta(comptime T: type) type {
         pub fn allColumns() []const u8 {
             return comptime blk: {
                 var result: []const u8 = "";
-                for (fields, 0..) |_, i| {
-                    const field_enum: std.meta.FieldEnum(T) = @enumFromInt(i);
+                for (0..field_count) |i| {
+                    const field_enum: std.meta.FieldEnum(T) = @fromBackingInt(@intCast(i));
                     if (i > 0) result = result ++ ", ";
                     result = result ++ columnName(field_enum);
                 }
@@ -122,8 +122,8 @@ pub fn ModelMeta(comptime T: type) type {
         pub fn fieldNames() [field_count][]const u8 {
             comptime {
                 var names: [field_count][]const u8 = undefined;
-                for (fields, 0..) |field, i| {
-                    names[i] = field.name;
+                for (field_names, 0..) |field_name, i| {
+                    names[i] = field_name;
                 }
                 return names;
             }
@@ -131,8 +131,8 @@ pub fn ModelMeta(comptime T: type) type {
 
         /// Check if a field exists
         pub fn hasField(name: []const u8) bool {
-            inline for (fields) |field| {
-                if (std.mem.eql(u8, field.name, name)) {
+            inline for (field_names) |field_name| {
+                if (std.mem.eql(u8, field_name, name)) {
                     return true;
                 }
             }
@@ -141,19 +141,17 @@ pub fn ModelMeta(comptime T: type) type {
 
         /// Get field type by name
         pub fn FieldType(comptime name: []const u8) type {
-            return std.meta.fieldInfo(T, @field(std.meta.FieldEnum(T), name)).type;
+            return @FieldType(T, name);
         }
 
         /// Check if field is optional
         pub fn isOptional(comptime field_enum: std.meta.FieldEnum(T)) bool {
-            const field_info = std.meta.fields(T)[@intFromEnum(field_enum)];
-            return @typeInfo(field_info.type) == .optional;
+            return @typeInfo(@FieldType(T, @tagName(field_enum))) == .optional;
         }
 
         /// Get the inner type if optional, otherwise the type itself
         pub fn UnwrappedFieldType(comptime field_enum: std.meta.FieldEnum(T)) type {
-            const field_info = std.meta.fields(T)[@intFromEnum(field_enum)];
-            const field_type = field_info.type;
+            const field_type = @FieldType(T, @tagName(field_enum));
             return switch (@typeInfo(field_type)) {
                 .optional => |opt| opt.child,
                 else => field_type,

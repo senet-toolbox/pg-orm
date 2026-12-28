@@ -28,8 +28,8 @@ pub fn RawBuilder(comptime T: type) type {
             };
 
             // Store params
-            inline for (std.meta.fields(@TypeOf(values))) |field| {
-                self.params.append(sql.Value.from(@field(values, field.name))) catch {};
+            inline for (@typeInfo(@TypeOf(values)).@"struct".field_names) |name| {
+                self.params.append(sql.Value.from(@field(values, name))) catch {};
             }
 
             return self;
@@ -96,8 +96,8 @@ pub fn RawBuilder(comptime T: type) type {
 pub fn rawExec(pool: *pg.Pool, sql_str: []const u8, values: anytype) !?usize {
     var params = BoundedArray(sql.Value, sql.MAX_PARAMS){};
 
-    inline for (std.meta.fields(@TypeOf(values))) |field| {
-        try params.append(sql.Value.from(@field(values, field.name)));
+    inline for (@typeInfo(@TypeOf(values)).@"struct".field_names) |name| {
+        try params.append(sql.Value.from(@field(values, name)));
     }
 
     return try query_mod.executeRawExec(pool, sql_str, params.slice());
@@ -107,8 +107,8 @@ pub fn rawExec(pool: *pg.Pool, sql_str: []const u8, values: anytype) !?usize {
 pub fn rawQuery(pool: *pg.Pool, sql_str: []const u8, values: anytype) !*pg.Result {
     var params = BoundedArray(sql.Value, sql.MAX_PARAMS){};
 
-    inline for (std.meta.fields(@TypeOf(values))) |field| {
-        try params.append(sql.Value.from(@field(values, field.name)));
+    inline for (@typeInfo(@TypeOf(values)).@"struct".field_names) |name| {
+        try params.append(sql.Value.from(@field(values, name)));
     }
 
     return try query_mod.executeRawQuery(pool, sql_str, params.slice());

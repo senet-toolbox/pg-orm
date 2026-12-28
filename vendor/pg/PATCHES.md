@@ -5,6 +5,11 @@ This is [karlseguin/pg.zig](https://github.com/karlseguin/pg.zig) at
 (`LICENSE`). pg-orm carries it to add the changes below; each is meant to go
 upstream.
 
+## Zig 0.17
+
+Upstream's own `1ca2d58` ("zig 0.17"), the commit after that one, with
+translate-c pinned as upstream does since `d7832be`.
+
 ## TLS without OpenSSL
 
 Built without OpenSSL (the default), pg.zig refused TLS with

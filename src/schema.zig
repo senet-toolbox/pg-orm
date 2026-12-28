@@ -208,9 +208,9 @@ pub fn createTableSql(comptime T: type) []const u8 {
 
         var sql: []const u8 = "CREATE TABLE IF NOT EXISTS " ++ table ++ " (";
 
-        for (Meta.fields, 0..) |field, i| {
+        for (Meta.field_names, 0..) |field_name, i| {
             if (i > 0) sql = sql ++ ", ";
-            sql = sql ++ columnDefinitionSql(T, field);
+            sql = sql ++ columnDefinitionSql(T, field_name);
         }
 
         sql = sql ++ ")";
@@ -268,7 +268,7 @@ pub fn truncateSql(comptime T: type) []const u8 {
 /// Each column looks its field up among all the fields, so the work grows
 /// with the square of their number; the default quota runs out near 20.
 fn branchQuota(comptime T: type) u32 {
-    const n = @typeInfo(T).@"struct".fields.len;
+    const n = @typeInfo(T).@"struct".field_names.len;
     return 1000 + 200 * n * n;
 }
 
@@ -323,14 +323,14 @@ fn coerceDefaultValue(comptime D: type, value: D) DefaultValue {
 }
 
 /// Comptime-build the SQL fragment for one column: `name TYPE [MOD ...]`.
-fn columnDefinitionSql(comptime T: type, comptime field: std.builtin.Type.StructField) []const u8 {
+fn columnDefinitionSql(comptime T: type, comptime field_name: []const u8) []const u8 {
     comptime {
         const Meta = meta.ModelMeta(T);
-        const field_enum = @field(std.meta.FieldEnum(T), field.name);
+        const field_enum = @field(std.meta.FieldEnum(T), field_name);
         const col_name = Meta.columnName(field_enum);
 
-        const spec = columnSpec(T, field.name) orelse ColumnSpec{};
-        const col_type = spec.type orelse inferType(field.type);
+        const spec = columnSpec(T, field_name) orelse ColumnSpec{};
+        const col_type = spec.type orelse inferType(@FieldType(T, field_name));
 
         var s: []const u8 = col_name ++ " " ++ col_type.baseSql();
 
@@ -342,13 +342,13 @@ fn columnDefinitionSql(comptime T: type, comptime field: std.builtin.Type.Struct
         }
 
         // PRIMARY KEY (also from primary_key decl on `orm`).
-        const is_pk = spec.primary_key or isPrimaryKey(T, field.name);
+        const is_pk = spec.primary_key or isPrimaryKey(T, field_name);
         if (is_pk) s = s ++ " PRIMARY KEY";
 
         // NOT NULL — automatic for serials and pk; explicit when requested
         // and field is not declared optional.
         const auto_not_null = col_type.isSerial() or is_pk;
-        if ((spec.not_null or auto_not_null) and !isOptional(field.type)) {
+        if ((spec.not_null or auto_not_null) and !isOptional(@FieldType(T, field_name))) {
             if (!is_pk) s = s ++ " NOT NULL";
         }
 
@@ -360,7 +360,7 @@ fn columnDefinitionSql(comptime T: type, comptime field: std.builtin.Type.Struct
             s = s ++ " REFERENCES " ++ target;
             if (spec.on_delete) |action| s = s ++ " ON DELETE " ++ action.sql();
         } else if (spec.on_delete != null) {
-            @compileError(field.name ++ ": on_delete needs references");
+            @compileError(field_name ++ ": on_delete needs references");
         }
 
         return s;
